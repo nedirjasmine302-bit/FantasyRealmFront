@@ -1,6 +1,9 @@
 import { API_BASE } from "../modules/config.js";
 import { initReveal } from "../modules/animations.js";
 import { sanitize, isValidEmail, isValidPseudo } from "../modules/security.js";
+import { saveRateLimit, getRateLimitRemaining, clearRateLimit } from "../modules/rate-limit.js";
+
+const RATE_KEY = "contact";
 
 
 // Appels API
@@ -27,7 +30,10 @@ async function apiSendContact(payload, token) {
     body: JSON.stringify(payload)
   });
 
-  return res.json();
+  const body = await res.json();
+  const retryAfter = res.headers.get("Retry-After");
+
+  return { data: body, status: res.status, retryAfter };
 }
 
 
@@ -124,13 +130,38 @@ async function initContactForm() {
     const emailOk = logged || isValidEmail(email);
     const pseudoOk = logged || pseudo === "" || isValidPseudo(pseudo);
 
-    if (emailOk && pseudoOk && message.trim().length >= 30) {
+    if (emailOk && pseudoOk && message.trim().length >= 30 && getRateLimitRemaining(RATE_KEY) === 0) {
       submitBtn.classList.remove("btn-disabled");
     } else {
       submitBtn.classList.add("btn-disabled");
     }
 
     return valid;
+  }
+
+  // Affiche le message de blocage et désactive le bouton
+  function applyBlock(ms, message) {
+    const oldMsg = form.querySelector(".message");
+    if (oldMsg) oldMsg.remove();
+
+    const error = document.createElement("p");
+    error.textContent = message;
+    error.classList.add("message", "error-message");
+    form.appendChild(error);
+
+    setTimeout(() => error.classList.add("show"), 10);
+
+    submitBtn.classList.add("btn-disabled");
+    submitBtn.setAttribute("disabled", "true");
+
+    setTimeout(() => {
+      error.classList.remove("show");
+      setTimeout(() => error.remove(), 300);
+
+      clearRateLimit(RATE_KEY);
+      submitBtn.removeAttribute("disabled");
+      validateForm();
+    }, ms);
   }
 
   function markTouched(field) {
@@ -144,8 +175,15 @@ async function initContactForm() {
 
   validateForm();
 
+  // Restaure un blocage encore actif après un refresh / changement de page
+  const remaining = getRateLimitRemaining(RATE_KEY);
+  if (remaining > 0) {
+    applyBlock(remaining, "Trop de tentatives. Réessayez dans quelques instants.");
+  }
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (getRateLimitRemaining(RATE_KEY) > 0) return;
     if (!validateForm()) return;
 
     const payload = {
@@ -157,20 +195,29 @@ async function initContactForm() {
     const oldMsg = form.querySelector(".message");
     if (oldMsg) oldMsg.remove();
 
-    const data = await apiSendContact(payload, token);
+    const result = await apiSendContact(payload, token);
+
+    if (result.status === 429) {
+      const waitSeconds = result.retryAfter ? parseInt(result.retryAfter) : 60;
+
+      saveRateLimit(RATE_KEY, waitSeconds);
+      applyBlock(waitSeconds * 1000, result.data.message || "Trop de tentatives. Réessayez dans quelques instants.");
+
+      return;
+    }
 
     const feedback = document.createElement("p");
     feedback.classList.add("message");
 
-    if (!data || !data.success) {
-      feedback.textContent = (data && data.message) || "Une erreur est survenue.";
+    if (!result.data || !result.data.success) {
+      feedback.textContent = (result.data && result.data.message) || "Une erreur est survenue.";
       feedback.classList.add("error-message");
       form.appendChild(feedback);
       setTimeout(() => feedback.classList.add("show"), 10);
       return;
     }
 
-    feedback.textContent = data.message || "Message envoyé avec succès !";
+    feedback.textContent = result.data.message || "Message envoyé avec succès !";
     feedback.classList.add("success-message");
     form.appendChild(feedback);
     setTimeout(() => feedback.classList.add("show"), 10);

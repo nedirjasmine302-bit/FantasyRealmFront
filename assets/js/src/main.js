@@ -33,6 +33,27 @@ function toggleMenu() {
 }
 
 
+// Referme le menu mobile quand on clique sur un lien
+function initMenuClose() {
+  const menu = document.querySelector(".menu");
+  const navbar = document.querySelector(".navbar");
+  if (!menu) return;
+
+  menu.addEventListener("click", (e) => {
+    if (!e.target.closest("a")) return;
+    if (!menu.classList.contains("show")) return;
+
+    menu.classList.remove("show");
+    menu.classList.add("closing");
+
+    setTimeout(() => {
+      menu.classList.remove("closing");
+      navbar.classList.remove("menu-open");
+    }, 1000);
+  });
+}
+
+
 // Gestion des liens Connexion / Inscription / Déconnexion
 function initAuthLink() {
   const authLink = document.querySelector(".menu .auth-link");
@@ -114,6 +135,7 @@ async function initManagementLink() {
 async function start() {
   watchSessionExpiry();
   initBurger();
+  initMenuClose();
   initAuthLink();
   initSpaceLink();
   await initManagementLink();

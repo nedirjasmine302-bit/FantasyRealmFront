@@ -35,16 +35,23 @@ const LoadContentPage = async () => {
   document.title = actualRoute.title + " - " + websiteName;
 };
 
-// Fonction pour gérer les événements de routage
-const routeEvent = (event) => {
-  event.preventDefault();
-  window.history.pushState({}, "", event.target.href);
-  LoadContentPage();
-};
+// Gestion des clics sur les liens pour la navigation interne
+document.addEventListener("click", (event) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return;
 
-// Gestion de l'événement de retour en arrière dans l'historique du navigateur
+  const link = event.target.closest("a");
+  if (!link) return;
+
+  const href = link.getAttribute("href");
+  if (!href || !href.startsWith("/")) return;
+
+  event.preventDefault();
+  window.history.pushState({}, "", href);
+  LoadContentPage();
+});
+
+// Gestion du retour / avancer dans l'historique du navigateur
 window.onpopstate = LoadContentPage;
-// Assignation de la fonction routeEvent à la propriété route de la fenêtre
-window.route = routeEvent;
+
 // Chargement du contenu de la page au chargement initial
 LoadContentPage();

@@ -12,7 +12,6 @@ export function askConfirmDelete(title) {
     if (!confirmPopup) return resolve(false);
 
     const acceptBtn = confirmPopup.querySelector("#confirm-accept");
-    const cancelBtn = confirmPopup.querySelector("#confirm-cancel");
     const closeBtn = confirmPopup.querySelector(".popup-close");
     const titleEl = confirmPopup.querySelector(".popup-title");
 
@@ -25,7 +24,6 @@ export function askConfirmDelete(title) {
       confirmPopup.style.display = "none";
       document.body.style.overflow = "";
       acceptBtn.removeEventListener("click", onAccept);
-      cancelBtn.removeEventListener("click", onCancel);
       closeBtn.removeEventListener("click", onCancel);
     }
 
@@ -40,7 +38,6 @@ export function askConfirmDelete(title) {
     }
 
     acceptBtn.addEventListener("click", onAccept);
-    cancelBtn.addEventListener("click", onCancel);
     closeBtn.addEventListener("click", onCancel);
   });
 }
